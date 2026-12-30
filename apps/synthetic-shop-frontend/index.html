@@ -3,10 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Synthetic Shop</title>
+    <title>Zmart - Online Shopping</title>
   </head>
   <body>
     <div id="root"></div>
+    
+    <!-- Observability Widget Configuration -->
+    <script>
+      window.ObservabilityConfig = {
+        graphApi:    'http://localhost:8006',
+        incidentApi: 'http://localhost:8007',
+        rcaApi:      'http://localhost:8008',
+        simApi:      'http://localhost:8009',
+        apiKey:      'test-key-123',
+        refreshInterval: 8000,
+        position: 'bottom-right'
+      }
+    </script>
+    
+    <!-- Observability Widget - served from public/ folder -->
+    <script src="/widget.iife.js"></script>
+    
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

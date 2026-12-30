@@ -72,6 +72,33 @@ class Deployment(Base):
 
 
 class Incident(Base):
+    """
+    Represents a detected or manually-recorded incident.
+
+    Schema evolution — Milestone 3.E (Step 3.13):
+      Added `symptoms` and `resolution` fields so that resolved incidents
+      carry enough structured information to be pushed into the Incident
+      Knowledge Graph (Neo4j) by backend/knowledge-graph/sync.py.
+
+      `symptoms`   — JSON array of observed symptom strings, e.g.
+                     ["high_latency", "redis_cpu_spike", "payment_errors"].
+                     Populated either by the anomaly detector or manually.
+
+      `resolution` — Free-text (or structured) description of how the
+                     incident was actually resolved, e.g.
+                     "Restarted Redis replica; flushed stale cache keys."
+                     Populated when the incident is resolved via
+                     POST /incidents/{id}/resolve.
+
+    Learning Objective (Iterative schema evolution / migrations):
+      In a real system you would use Alembic to generate a migration
+      script for these two new columns.  Here we rely on SQLAlchemy's
+      `create_all(checkfirst=True)` behaviour: it creates missing columns
+      only on a fresh database.  For an existing DB, run:
+
+          ALTER TABLE incidents ADD COLUMN symptoms TEXT;
+          ALTER TABLE incidents ADD COLUMN resolution TEXT;
+    """
     __tablename__ = "incidents"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -89,6 +116,17 @@ class Incident(Base):
     )
     related_deployment: Mapped["Deployment | None"] = relationship(back_populates="incidents")
     confirmed_root_cause: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    # ── Milestone 3.E additions ────────────────────────────────────────
+    # symptoms: JSON-encoded list of observed symptom tags, e.g.:
+    #   '["high_latency", "redis_cpu_spike", "payment_errors"]'
+    # This is stored as TEXT (JSON string) rather than a JSONB column so
+    # the schema stays portable across PostgreSQL versions.
+    symptoms: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # resolution: human-readable or structured description of what was
+    # done to fix the incident.  Populated on POST /incidents/{id}/resolve.
+    resolution: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class RootCausePrediction(Base):

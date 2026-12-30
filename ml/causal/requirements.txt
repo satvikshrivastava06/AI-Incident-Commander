@@ -1,0 +1,16 @@
+# Requirements for ml/causal (Milestone 3.B — Causal Graph Layer)
+#
+# Core causal inference
+dowhy>=0.11
+econml>=0.15
+
+# Data & scientific computing
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+networkx>=3.0
+
+# Visualization (optional, used by DoWhy's plotting)
+matplotlib>=3.7
+

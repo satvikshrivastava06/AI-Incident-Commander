@@ -1,5 +1,42 @@
 services:
 
+  # ── Backing services (data stores for the synthetic e-commerce system) ──
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: incident_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: incident_commander
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U incident_admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - incident-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - incident-net
+
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: rabbitmq
@@ -105,7 +142,169 @@ services:
     networks:
       - incident-net
 
-  # ---- NEW in Milestone 1.I ----
+  # ── Synthetic e-commerce microservices ──
+
+  inventory-service:
+    build:
+      context: ../services/inventory-service
+      dockerfile: Dockerfile
+    container_name: inventory-service
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_AUTH_TOKEN: ${OTEL_AUTH_TOKEN}
+      DEPLOYMENT_ID: local
+    ports:
+      - "8000:8000"
+    depends_on:
+      otel-collector:
+        condition: service_started
+    networks:
+      - incident-net
+
+  auth-service:
+    build:
+      context: ../services/auth-service
+      dockerfile: Dockerfile
+    container_name: auth-service
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_AUTH_TOKEN: ${OTEL_AUTH_TOKEN}
+      DEPLOYMENT_ID: local
+    ports:
+      - "8001:8001"
+    depends_on:
+      otel-collector:
+        condition: service_started
+    networks:
+      - incident-net
+
+  payment-service:
+    build:
+      context: ../services/payment-service
+      dockerfile: Dockerfile
+    container_name: payment-service
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_AUTH_TOKEN: ${OTEL_AUTH_TOKEN}
+      DEPLOYMENT_ID: local
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: incident_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: incident_commander
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    networks:
+      - incident-net
+
+  recommendation-service:
+    build:
+      context: ../services/recommendation-service
+      dockerfile: Dockerfile
+    container_name: recommendation-service
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_AUTH_TOKEN: ${OTEL_AUTH_TOKEN}
+      DEPLOYMENT_ID: local
+    ports:
+      - "8003:8003"
+    depends_on:
+      otel-collector:
+        condition: service_started
+    networks:
+      - incident-net
+
+  notification-service:
+    build:
+      context: ../services/notification-service
+      dockerfile: Dockerfile
+    container_name: notification-service
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_AUTH_TOKEN: ${OTEL_AUTH_TOKEN}
+      DEPLOYMENT_ID: local
+    ports:
+      - "8004:8004"
+    depends_on:
+      otel-collector:
+        condition: service_started
+    networks:
+      - incident-net
+
+  gateway:
+    build:
+      context: ../services/gateway
+      dockerfile: Dockerfile
+    container_name: gateway
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_AUTH_TOKEN: ${OTEL_AUTH_TOKEN}
+      DEPLOYMENT_ID: local
+      AUTH_SERVICE_URL: http://auth-service:8001
+      PAYMENT_SERVICE_URL: http://payment-service:8002
+      INVENTORY_SERVICE_URL: http://inventory-service:8000
+      RECOMMENDATION_SERVICE_URL: http://recommendation-service:8003
+    ports:
+      - "8005:8005"
+    depends_on:
+      - auth-service
+      - payment-service
+      - inventory-service
+      - recommendation-service
+      - otel-collector
+    networks:
+      - incident-net
+
+  # ── Forecasting Engine (Milestone 3.D) ──
+
+  forecasting-engine:
+    build:
+      context: ..
+      dockerfile: backend/forecasting-engine/Dockerfile
+    container_name: forecasting-engine
+    environment:
+      API_KEY: ${API_KEY:-CHANGE_ME}
+    env_file:
+      - ../backend/forecasting-engine/.env
+    ports:
+      - "8010:8010"
+    networks:
+      - incident-net
+
+  # ── Graph database (digital twin persistence — Milestone 2.A) ──
+
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: neo4j
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-incident_commander}
+      # Disable telemetry in dev
+      NEO4J_dbms_usage__report_enabled: "false"
+    ports:
+      - "7474:7474"   # Neo4j Browser (HTTP)
+      - "7687:7687"   # Bolt protocol
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p ${NEO4J_PASSWORD:-incident_commander} 'RETURN 1'"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - incident-net
+
+  # ── Observability & messaging backbone ──
 
   kafka:
     image: apache/kafka:4.3.1
@@ -151,7 +350,10 @@ networks:
     driver: bridge
 
 volumes:
+  postgres_data:
+  redis_data:
   grafana_data:
   tempo_data:
   loki_data:
   kafka_data:
+  neo4j_data:

@@ -15,6 +15,14 @@ const CENTER_Y = HEIGHT / 2
 const RADIUS = 180
 const NODE_RADIUS = 28
 
+// Simulation severity colors (takes precedence over incident implication)
+const SIMULATION_COLORS = {
+  critical: '#dc2626',
+  high: '#f97316',
+  medium: '#eab308',
+  low: '#65a30d',
+}
+
 function computeNodePositions(nodeNames) {
   const positions = {}
   const n = nodeNames.length || 1
@@ -28,7 +36,7 @@ function computeNodePositions(nodeNames) {
   return positions
 }
 
-function ServiceMap() {
+function ServiceMap({ simulationResult }) {
   const [graph, setGraph] = useState({ nodes: [], edges: [] })
   const [implicated, setImplicated] = useState({})
   const [error, setError] = useState(null)
@@ -81,6 +89,14 @@ function ServiceMap() {
 
   const positions = computeNodePositions(graph.nodes.map(n => n.id))
 
+  // Build a map of service -> simulation result (severity)
+  const simulationMap = {}
+  if (simulationResult) {
+    for (const affected of simulationResult.affected_services) {
+      simulationMap[affected.service_name] = affected
+    }
+  }
+
   return (
     <div>
       <h2>Service Map</h2>
@@ -124,19 +140,40 @@ function ServiceMap() {
         {graph.nodes.map(node => {
           const pos = positions[node.id]
           if (!pos) return null
+
           const isImplicated = Boolean(implicated[node.id])
+          const simulated = simulationMap[node.id]
+
+          // Simulation results take precedence over incident implication
+          let fillColor, strokeColor, tooltipExtra = ''
+
+          if (simulated) {
+            fillColor = SIMULATION_COLORS[simulated.severity]
+            strokeColor = fillColor
+            tooltipExtra = `\n\nSIMULATION:
+Severity: ${simulated.severity}
+Depth: ${simulated.depth} hops
+Path: ${simulated.path_from_origin.join(' → ')}
+Incoming calls: ${simulated.incoming_call_count}`
+          } else if (isImplicated) {
+            fillColor = '#dc2626'
+            strokeColor = '#7f1d1d'
+            tooltipExtra = `\n\nIMPLICATED:\n${implicated[node.id].join('\n')}`
+          } else {
+            fillColor = '#3b82f6'
+            strokeColor = '#1e3a8a'
+          }
 
           return (
             <g key={node.id}>
               <circle
                 cx={pos.x} cy={pos.y} r={NODE_RADIUS}
-                fill={isImplicated ? '#dc2626' : '#3b82f6'}
-                stroke={isImplicated ? '#7f1d1d' : '#1e3a8a'}
+                fill={fillColor}
+                stroke={strokeColor}
                 strokeWidth={2}
               >
                 <title>
-                  {node.id}
-                  {isImplicated ? `\n\nIMPLICATED:\n${implicated[node.id].join('\n')}` : ''}
+                  {node.id}{tooltipExtra}
                 </title>
               </circle>
               <text
@@ -150,9 +187,21 @@ function ServiceMap() {
         })}
       </svg>
       <p style={{ fontSize: 13, color: '#6b7280' }}>
-        <span style={{ color: '#dc2626' }}>●</span> implicated in an open incident &nbsp;&nbsp;
-        <span style={{ color: '#3b82f6' }}>●</span> normal &nbsp;&nbsp;
-        Hover a node or edge for details.
+        {simulationResult ? (
+          <>
+            <span style={{ color: SIMULATION_COLORS.critical }}>●</span> critical &nbsp;
+            <span style={{ color: SIMULATION_COLORS.high }}>●</span> high &nbsp;
+            <span style={{ color: SIMULATION_COLORS.medium }}>●</span> medium &nbsp;
+            <span style={{ color: SIMULATION_COLORS.low }}>●</span> low &nbsp;
+            (simulation active)
+          </>
+        ) : (
+          <>
+            <span style={{ color: '#dc2626' }}>●</span> implicated in an open incident &nbsp;&nbsp;
+            <span style={{ color: '#3b82f6' }}>●</span> normal
+          </>
+        )}
+        &nbsp;&nbsp; Hover a node or edge for details.
       </p>
     </div>
   )

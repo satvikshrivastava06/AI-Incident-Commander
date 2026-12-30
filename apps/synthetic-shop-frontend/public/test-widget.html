@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head><title>Widget Test</title></head>
+<body>
+  <h1 style="font-family:sans-serif;padding:40px">Widget isolation test - button should appear bottom-right</h1>
+  <script>
+    window.ObservabilityConfig = {
+      graphApi:    'http://localhost:8006',
+      incidentApi: 'http://localhost:8007',
+      rcaApi:      'http://localhost:8008',
+      simApi:      'http://localhost:8009',
+      apiKey:      'test-key-123',
+      refreshInterval: 8000,
+      position: 'bottom-right'
+    }
+  </script>
+  <script src="/widget.iife.js"></script>
+</body>
+</html>

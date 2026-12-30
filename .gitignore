@@ -35,3 +35,18 @@ observability/prometheus-web-config.yml
 # Temporary archives
 incident-commander-missing-files.zip
 incident-commander-missing-files/
+
+# Session / milestone status files (dev-session artifacts, not repo docs)
+CURRENT_DEMO_STATUS.md
+DEMO_NOW.md
+HANDOFF_COMPLETE.md
+MILESTONE_*.md
+ENTERPRISE_UI_COMPLETE.md
+NEXT_STEPS.md
+START_MONITORING.md
+🎉_DEMO_READY.md
+🎯_WHAT_YOU_WILL_SEE.md
+📊_WIDGET_FINAL_SUMMARY.md
+🔍_WIDGET_CURRENT_STATUS.md
+🔍_WIDGET_UPDATED_STATUS.md
+🚀_START_HERE.md

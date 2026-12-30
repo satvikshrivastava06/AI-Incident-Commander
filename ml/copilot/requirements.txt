@@ -1,0 +1,22 @@
+# Requirements for ml/copilot (Milestone 3.F — Vector Search & AI Copilot)
+#
+# Embedding and vector search
+sentence-transformers>=2.5.0  # For embedding incident descriptions
+chromadb>=0.4.0               # Lightweight vector DB (or faiss-cpu)
+# faiss-cpu>=1.7.4            # Alternative: Facebook's vector search
+
+# LLM integration (Claude API via Anthropic SDK)
+anthropic>=0.21.0             # Official Anthropic SDK for Claude
+
+# Data & ML
+numpy>=1.24
+pandas>=2.0
+
+# Neo4j for incident knowledge graph
+neo4j>=5.28
+
+# HTTP client
+httpx>=0.27.2
+
+# Environment
+python-dotenv==1.2.3

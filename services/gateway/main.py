@@ -20,6 +20,7 @@ which in turn forwards them to Tempo for storage and querying.
 import os
 import asyncio
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from datetime import datetime
 import httpx
@@ -57,6 +58,15 @@ app = FastAPI(
     title="Gateway Service",
     description="Entry point / orchestrator for the AI Incident Commander synthetic e-commerce system.",
     version="0.5.0"
+)
+
+# Enable CORS for the frontend to call this service
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:5174", "http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 FastAPIInstrumentor.instrument_app(app)
